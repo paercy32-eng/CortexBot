@@ -18,12 +18,10 @@ export async function POST(request: Request) {
     if (formattedPhone.startsWith('0')) {
       formattedPhone = '256' + formattedPhone.substring(1);
     } else if (!formattedPhone.startsWith('256') && !formattedPhone.startsWith('+256')) {
-      // If they just typed 77..., add 256
       if (formattedPhone.length === 9) {
         formattedPhone = '256' + formattedPhone;
       }
     }
-    // Remove any '+' signs
     formattedPhone = formattedPhone.replace('+', '');
 
     // CALCULATE TAVUPAY FEE (2%) TO CHARGE THE USER
@@ -40,7 +38,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         type: 'collection',
-        phone: formattedPhone, // 🚨 Use the formatted number
+        phone: formattedPhone,
         amount: totalToCharge, 
         idempotencyKey: orderId || `order-${Date.now()}`,
         description: description || 'Wallet Deposit',
@@ -48,6 +46,9 @@ export async function POST(request: Request) {
     });
 
     const data = await response.json();
+    
+    // 🚨 THIS WILL PRINT TAVUPAY'S EXACT RESPONSE IN VERCEL LOGS
+    console.log("TAVUPAY RESPONSE:", JSON.stringify(data)); 
 
     if (!response.ok) {
       return NextResponse.json({ ok: false, error: data.error || data.message || 'Failed' }, { status: response.status });
