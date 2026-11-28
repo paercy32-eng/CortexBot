@@ -13,10 +13,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: 'Minimum amount is 500 UGX' }, { status: 400 });
     }
 
-    // 🚨 CALCULATE TAVUPAY FEE (2%) TO CHARGE THE USER
+    // 🚨 FORMAT PHONE NUMBER FOR TAVUPAY (e.g., 0771234567 -> 256771234567)
+    let formattedPhone = phone.trim();
+    if (formattedPhone.startsWith('0')) {
+      formattedPhone = '256' + formattedPhone.substring(1);
+    } else if (!formattedPhone.startsWith('256') && !formattedPhone.startsWith('+256')) {
+      // If they just typed 77..., add 256
+      if (formattedPhone.length === 9) {
+        formattedPhone = '256' + formattedPhone;
+      }
+    }
+    // Remove any '+' signs
+    formattedPhone = formattedPhone.replace('+', '');
+
+    // CALCULATE TAVUPAY FEE (2%) TO CHARGE THE USER
     const baseAmount = Number(amount);
     const fee = baseAmount * 0.02;
-    const totalToCharge = baseAmount + fee; // e.g., 20000 + 400 = 20400
+    const totalToCharge = baseAmount + fee;
 
     const response = await fetch('https://api.tavupay.lat/v1/payments', {
       method: 'POST',
@@ -27,8 +40,8 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         type: 'collection',
-        phone: phone,
-        amount: totalToCharge, // Charge the user the total (Amount + Fee)
+        phone: formattedPhone, // 🚨 Use the formatted number
+        amount: totalToCharge, 
         idempotencyKey: orderId || `order-${Date.now()}`,
         description: description || 'Wallet Deposit',
       }),
