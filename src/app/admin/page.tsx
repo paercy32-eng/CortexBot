@@ -55,6 +55,7 @@ export default function AdminDashboard() {
   const menuItems = [
     { title: 'Manage Users', desc: 'Ban, grant perfumes, edit balances', icon: '👥', path: '/admin/users' },
     { title: 'Withdrawals', desc: 'Approve or reject user payouts', icon: '💸', path: '/admin/withdrawals' },
+    { title: 'Deposits', desc: 'Approve or reject user deposits', icon: '💰', path: '/admin/deposits' }, // 🚨 NEW DEPOSITS LINK
     { title: 'Gift Codes', desc: 'Generate promo codes for users', icon: '🎁', path: '/admin/gift-codes' },
     { title: 'Daily Payouts', desc: 'Process daily earnings & unlock cycles', icon: '⚙️', path: '/admin/payouts' },
     { title: 'Manage Perfumes', desc: 'Edit prices, daily income & cycles', icon: '🧴', path: '/admin/perfumes' },
