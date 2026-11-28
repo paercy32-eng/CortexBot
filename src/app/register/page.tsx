@@ -1,11 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
-export default function Register() {
+// 🚨 We wrap the main component in Suspense because useSearchParams requires it in Next.js
+export default function RegisterWrapper() {
+  return (
+    <Suspense fallback={<div style={{ color: '#D4AF37', padding: '20px', textAlign: 'center', backgroundColor: '#0a0a0a', minHeight: '100vh' }}>Loading...</div>}>
+      <Register />
+    </Suspense>
+  );
+}
+
+function Register() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -15,6 +24,15 @@ export default function Register() {
   
   const supabase = createClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // 🚨 AUTO-FILL REFERRAL CODE FROM URL
+  useEffect(() => {
+    const refCode = searchParams.get('ref');
+    if (refCode) {
+      setInviteCode(refCode.toUpperCase());
+    }
+  }, [searchParams]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,11 +58,21 @@ export default function Register() {
       return;
     }
 
-    // If registration is successful, create the profile
     if (authData.user) {
       const newReferralCode = Math.random().toString(36).substring(2, 8).toUpperCase();
 
-      // 🚨 SET WELCOME BONUS TO 1000
+      // Check if the invite code exists to link the referrer
+      let referrerId = null;
+      if (inviteCode.trim() !== '') {
+        const { data: referrer } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('referral_code', inviteCode.trim())
+          .single();
+        
+        if (referrer) referrerId = referrer.id;
+      }
+
       const { error: profileError } = await supabase.from('profiles').insert({
         id: authData.user.id,
         phone: phone,
@@ -52,14 +80,13 @@ export default function Register() {
         withdrawable_balance: 0,
         vip_level: 0,
         referral_code: newReferralCode,
-        referred_by: inviteCode || null,
+        referred_by: referrerId, // Save the actual UUID of the referrer
       });
 
       if (profileError) {
         setError(profileError.message);
         setLoading(false);
       } else {
-        // 🚨 LOG THE WELCOME BONUS TRANSACTION
         await supabase.from('transactions').insert({
           user_id: authData.user.id,
           type: 'BONUS',
@@ -119,7 +146,7 @@ export default function Register() {
           placeholder="Invitation Code (Optional)" 
           value={inviteCode}
           onChange={(e) => setInviteCode(e.target.value)}
-          style={{ width: '100%', padding: '18px 20px', borderRadius: '30px', border: '1px solid #333', background: '#111', color: '#fff', fontSize: '1rem', outline: 'none' }}
+          style={{ width: '100%', padding: '18px 20px', borderRadius: '30px', border: '1px solid #333', background: '#111', color: '#D4AF37', fontSize: '1rem', outline: 'none', fontWeight: 'bold', letterSpacing: '1px' }}
         />
 
         {error && <p style={{ color: '#ff4444', textAlign: 'center', margin: 0, fontSize: '0.9rem' }}>{error}</p>}
