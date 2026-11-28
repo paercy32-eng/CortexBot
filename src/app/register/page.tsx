@@ -5,7 +5,6 @@ import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
-// 🚨 We wrap the main component in Suspense because useSearchParams requires it in Next.js
 export default function RegisterWrapper() {
   return (
     <Suspense fallback={<div style={{ color: '#D4AF37', padding: '20px', textAlign: 'center', backgroundColor: '#0a0a0a', minHeight: '100vh' }}>Loading...</div>}>
@@ -26,7 +25,7 @@ function Register() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // 🚨 AUTO-FILL REFERRAL CODE FROM URL
+  // Auto-fill referral code from URL
   useEffect(() => {
     const refCode = searchParams.get('ref');
     if (refCode) {
@@ -73,20 +72,22 @@ function Register() {
         if (referrer) referrerId = referrer.id;
       }
 
-      const { error: profileError } = await supabase.from('profiles').insert({
-        id: authData.user.id,
-        phone: phone,
-        balance_usd: 1000, // Welcome Bonus
-        withdrawable_balance: 0,
-        vip_level: 0,
-        referral_code: newReferralCode,
-        referred_by: referrerId, // Save the actual UUID of the referrer
-      });
+      // 🚨 UPDATED: Use UPDATE instead of INSERT because the trigger already created the profile
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({
+          phone: phone,
+          balance_usd: 1000, // Welcome Bonus
+          referral_code: newReferralCode,
+          referred_by: referrerId,
+        })
+        .eq('id', authData.user.id);
 
       if (profileError) {
         setError(profileError.message);
         setLoading(false);
       } else {
+        // Log the welcome bonus
         await supabase.from('transactions').insert({
           user_id: authData.user.id,
           type: 'BONUS',
@@ -167,4 +168,4 @@ function Register() {
 
     </div>
   );
-      }
+}
