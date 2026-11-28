@@ -29,7 +29,7 @@ function Register() {
   useEffect(() => {
     const refCode = searchParams.get('ref');
     if (refCode) {
-      setInviteCode(refCode.toUpperCase());
+      setInviteCode(refCode.trim().toUpperCase());
     }
   }, [searchParams]);
 
@@ -60,26 +60,34 @@ function Register() {
     if (authData.user) {
       const newReferralCode = Math.random().toString(36).substring(2, 8).toUpperCase();
 
-      // Check if the invite code exists to link the referrer
       let referrerId = null;
-      if (inviteCode.trim() !== '') {
-        const { data: referrer } = await supabase
+      
+      // 🚨 FIX: Clean the input and search for the referrer
+      const cleanInviteCode = inviteCode.trim().toUpperCase();
+      
+      if (cleanInviteCode !== '') {
+        const { data: referrer, error: refError } = await supabase
           .from('profiles')
           .select('id')
-          .eq('referral_code', inviteCode.trim())
-          .single();
+          .eq('referral_code', cleanInviteCode)
+          .maybeSingle(); // maybeSingle prevents an error if 0 rows are found
         
-        if (referrer) referrerId = referrer.id;
+        if (referrer) {
+          referrerId = referrer.id;
+          console.log("Referrer found:", referrerId);
+        } else {
+          console.log("Invalid invite code:", cleanInviteCode);
+        }
       }
 
-      // 🚨 UPDATED: Use UPDATE instead of INSERT because the trigger already created the profile
+      // Update the profile (because the trigger already created it)
       const { error: profileError } = await supabase
         .from('profiles')
         .update({
           phone: phone,
           balance_usd: 1000, // Welcome Bonus
           referral_code: newReferralCode,
-          referred_by: referrerId,
+          referred_by: referrerId, 
         })
         .eq('id', authData.user.id);
 
