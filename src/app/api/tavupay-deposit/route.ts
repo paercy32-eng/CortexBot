@@ -6,29 +6,38 @@ export async function POST(request: Request) {
     const { phone, amount, orderId, description } = body;
 
     if (!phone || !amount) {
-      return NextResponse.json({ ok: false, error: 'Phone and amount are required' }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: 'Phone and amount are required' },
+        { status: 400 }
+      );
     }
 
-    if (amount < 500) {
-      return NextResponse.json({ ok: false, error: 'Minimum amount is 500 UGX' }, { status: 400 });
+    const baseAmount = Math.round(Number(amount));
+    if (!Number.isFinite(baseAmount) || baseAmount < 500) {
+      return NextResponse.json(
+        { ok: false, error: 'Minimum amount is 500 UGX' },
+        { status: 400 }
+      );
     }
 
-    // 🚨 FORMAT PHONE NUMBER FOR TAVUPAY (e.g., 0771234567 -> 256771234567)
-    let formattedPhone = phone.trim();
+    // Normalize phone: digits only, then force 256XXXXXXXXX
+    let formattedPhone = String(phone).replace(/\D/g, '');
     if (formattedPhone.startsWith('0')) {
       formattedPhone = '256' + formattedPhone.substring(1);
-    } else if (!formattedPhone.startsWith('256') && !formattedPhone.startsWith('+256')) {
-      if (formattedPhone.length === 9) {
-        formattedPhone = '256' + formattedPhone;
-      }
+    } else if (formattedPhone.length === 9) {
+      formattedPhone = '256' + formattedPhone;
     }
-    formattedPhone = formattedPhone.replace('+', '');
 
-    // CALCULATE TAVUPAY FEE (2%) TO CHARGE THE USER
-    const baseAmount = Number(amount);
-    const fee = baseAmount * 0.02;
-    const totalToCharge = baseAmount + fee;
+    if (!/^256\d{9}$/.test(formattedPhone)) {
+      return NextResponse.json(
+        { ok: false, error: 'Invalid phone number' },
+        { status: 400 }
+      );
+    }
 
+    console.log('TAVUPAY SENDING TO:', formattedPhone, 'AMOUNT:', baseAmount);
+
+    // Tavupay adds its own 2% fee on top, so send the base amount only
     const response = await fetch('https://api.tavupay.lat/v1/payments', {
       method: 'POST',
       headers: {
@@ -39,24 +48,28 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         type: 'collection',
         phone: formattedPhone,
-        amount: totalToCharge, 
+        amount: baseAmount,
         idempotencyKey: orderId || `order-${Date.now()}`,
         description: description || 'Wallet Deposit',
       }),
     });
 
     const data = await response.json();
-    
-    // 🚨 THIS WILL PRINT TAVUPAY'S EXACT RESPONSE IN VERCEL LOGS
-    console.log("TAVUPAY RESPONSE:", JSON.stringify(data)); 
+    console.log('TAVUPAY RESPONSE:', JSON.stringify(data));
 
-    if (!response.ok) {
-      return NextResponse.json({ ok: false, error: data.error || data.message || 'Failed' }, { status: response.status });
+    if (!response.ok || data.ok === false) {
+      return NextResponse.json(
+        { ok: false, error: data.error || data.message || 'Payment request failed' },
+        { status: response.ok ? 400 : response.status }
+      );
     }
 
     return NextResponse.json(data);
-
   } catch (error) {
-    return NextResponse.json({ ok: false, error: 'Internal Server Error' }, { status: 500 });
+    console.error('TAVUPAY DEPOSIT ERROR:', error);
+    return NextResponse.json(
+      { ok: false, error: 'Internal Server Error' },
+      { status: 500 }
+    );
   }
 }
