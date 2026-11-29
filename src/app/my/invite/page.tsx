@@ -35,7 +35,7 @@ export default function InvitePage() {
         setReferralCode(profile.referral_code);
         
         // 🚨 UPDATED: Using vortexgain.com
-        setReferralLink(`https://vortexgain.com/register?ref=${profile.referral_code}`);
+        setReferralLink(`https://fragrance.site/auth?ref=${encodeURIComponent(profile.referral_code)}`);
       }
 
       // 2. Fetch all users directly referred by this user
