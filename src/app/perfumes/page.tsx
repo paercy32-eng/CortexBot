@@ -68,7 +68,9 @@ export default function Perfumes() {
       return;
     }
 
-    const actionText = perfume.plan_type === 'daily' ? 'buy' : 'lock in';
+    const isLocked = perfume.plan_type === 'locked';
+    const actionText = isLocked ? 'lock in' : 'buy';
+    
     if (!confirm(`Are you sure you want to ${actionText} ${perfume.name} for ${perfume.price.toLocaleString()} UGX?`)) return;
 
     setProcessingId(perfume.id);
@@ -102,8 +104,7 @@ export default function Perfumes() {
       setWalletBalance(newBalance);
       setUserPerfumes(prev => [...prev, { perfume_name: perfume.name, status: 'active' }]);
       
-      // Show success message. The database trigger handles the bonus automatically.
-      alert(`Successfully activated ${perfume.name}! Check your Withdrawable Balance for any bonuses.`);
+      alert(`Successfully ${isLocked ? 'locked in' : 'activated'} ${perfume.name}!`);
       
       router.refresh();
 
@@ -115,7 +116,18 @@ export default function Perfumes() {
   };
 
   const filteredPerfumes = perfumes.filter(p => {
-    const matchesTab = activeTab === 'All' || p.category === activeTab;
+    // 🚨 LOGIC: Locked perfumes only show in Unisex. Daily show everywhere.
+    const isLocked = p.plan_type === 'locked';
+    
+    let matchesTab = false;
+    if (activeTab === 'All') {
+      matchesTab = true; 
+    } else if (activeTab === 'Unisex') {
+      matchesTab = isLocked || p.category === 'Unisex';
+    } else {
+      matchesTab = !isLocked && p.category === activeTab;
+    }
+
     const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           p.brand.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesTab && matchesSearch;
@@ -174,6 +186,7 @@ export default function Perfumes() {
         {filteredPerfumes.map((perfume: any) => {
           const ownedPerfume = userPerfumes.find(r => r.perfume_name === perfume.name && r.status === 'active');
           const isOwned = !!ownedPerfume;
+          const isLockedPlan = perfume.plan_type === 'locked';
 
           return (
             <div key={perfume.id} style={{ background: '#111', border: '1px solid #222', borderRadius: '16px', overflow: 'hidden' }}>
@@ -186,7 +199,7 @@ export default function Perfumes() {
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <div style={{ marginBottom: '5px' }}>
                     <span style={{ fontSize: '0.65rem', background: 'rgba(212, 175, 55, 0.1)', color: '#D4AF37', padding: '3px 8px', borderRadius: '10px', textTransform: 'uppercase', fontWeight: 'bold' }}>
-                      {perfume.category}
+                      {isLockedPlan ? 'Locked' : perfume.category}
                     </span>
                   </div>
                   <h4 style={{ margin: '0 0 3px 0', fontSize: '1.2rem', color: '#fff', fontFamily: 'Playfair Display, serif' }}>{perfume.name}</h4>
@@ -231,8 +244,8 @@ export default function Perfumes() {
                   {processingId === perfume.id 
                     ? 'Processing...' 
                     : isOwned 
-                      ? 'Active / Owned' 
-                      : 'Buy Now'}
+                      ? (isLockedPlan ? 'Locked In' : 'Active / Owned') 
+                      : (isLockedPlan ? 'Lock In' : 'Buy Now')}
                 </button>
               </div>
             </div>
