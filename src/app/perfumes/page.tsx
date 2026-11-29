@@ -67,7 +67,7 @@ export default function Perfumes() {
 
     let isFirstPurchase = userPerfumes.length === 0;
     let currentBalanceToUse = isFirstPurchase ? depositBalance : withdrawableBalance;
-    let balanceName = isFirstPurchase ? 'Approved Deposit Balance' : 'Withdrawable Balance';
+    let balanceName = isFirstPurchase ? 'Wallet Balance' : 'Withdrawable Balance';
 
     if (currentBalanceToUse < perfume.price) {
       alert(`Insufficient ${balanceName}!\n\nYou need ${perfume.price.toLocaleString()} UGX to proceed.`);
@@ -82,7 +82,7 @@ export default function Perfumes() {
     try {
       let updates: any = {};
       
-      // Deduct the price from the user's balance
+      // Deduct from the correct balance
       if (isFirstPurchase) {
         updates.balance_usd = depositBalance - perfume.price;
         setDepositBalance(updates.balance_usd);
@@ -98,7 +98,6 @@ export default function Perfumes() {
 
       if (profileError) throw profileError;
 
-      // Insert the purchase (The Database Trigger handles the bonus!)
       const { error: purchaseError } = await supabase
         .from('user_perfumes')
         .insert({
@@ -115,7 +114,7 @@ export default function Perfumes() {
 
       if (purchaseError) throw purchaseError;
 
-      // 🚨 SHOW THE ALERT ON THE FRONTEND (But let the DB do the actual crediting)
+      // Show bonus alert
       if (isFirstPurchase) {
         const price = Number(perfume.price);
         let bonusAmount = 0;
@@ -132,10 +131,8 @@ export default function Perfumes() {
         else if (price >= 900000 && price <= 1100000) bonusAmount = 100000;
 
         if (bonusAmount > 0) {
-          // Update the local state so the UI shows the new balance instantly
           const newBalanceWithBonus = Number(updates.balance_usd || depositBalance) + bonusAmount;
           setDepositBalance(newBalanceWithBonus);
-
           alert(`Successfully activated ${perfume.name}!\n\n🎁 You received a First Purchase Bonus of ${bonusAmount.toLocaleString()} UGX!`);
         } else {
           alert(`Successfully activated ${perfume.name}!`);
@@ -172,7 +169,6 @@ export default function Perfumes() {
   return (
     <div style={{ padding: '20px 15px', backgroundColor: '#0a0a0a', minHeight: '100vh', color: 'white', paddingBottom: '80px' }}>
       
-      {/* Header & Search */}
       <div style={{ marginBottom: '25px' }}>
         <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.8rem', color: '#D4AF37', margin: '0 0 15px 0' }}>The Collection</h1>
         <div style={{ position: 'relative' }}>
@@ -189,7 +185,6 @@ export default function Perfumes() {
         </div>
       </div>
 
-      {/* Tabs */}
       <div style={{ display: 'flex', gap: '20px', marginBottom: '25px', borderBottom: '1px solid #222', paddingBottom: '10px', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {['All', 'Men', 'Women', 'Unisex'].map((tab) => (
           <span 
@@ -211,7 +206,6 @@ export default function Perfumes() {
         ))}
       </div>
 
-      {/* Perfume List (Horizontal Layout) */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {filteredPerfumes.map((perfume: any) => {
           const ownedPerfume = userPerfumes.find(r => r.perfume_name === perfume.name && r.status === 'active');
@@ -220,7 +214,6 @@ export default function Perfumes() {
           return (
             <div key={perfume.id} style={{ background: '#111', border: '1px solid #222', borderRadius: '16px', overflow: 'hidden' }}>
               
-              {/* Top Section: Image & Details */}
               <div style={{ display: 'flex', padding: '15px', gap: '15px' }}>
                 <div style={{ width: '100px', height: '120px', flexShrink: 0, background: '#000', borderRadius: '10px', overflow: 'hidden', position: 'relative' }}>
                   <img src={perfume.image} alt={perfume.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -242,7 +235,6 @@ export default function Perfumes() {
                 </div>
               </div>
 
-              {/* Bottom Section: Stats Grid & Button */}
               <div style={{ background: '#0a0a0a', padding: '15px', borderTop: '1px solid #222' }}>
                 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', marginBottom: '15px', textAlign: 'center' }}>
