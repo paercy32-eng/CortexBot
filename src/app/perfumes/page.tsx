@@ -28,7 +28,6 @@ export default function Perfumes() {
       }
       setUser(user);
 
-      // Fetch ONLY the wallet balance
       const { data: profile } = await supabase
         .from('profiles')
         .select('balance_usd')
@@ -64,7 +63,6 @@ export default function Perfumes() {
     const alreadyOwned = userPerfumes.some(r => r.perfume_name === perfume.name && r.status === 'active');
     if (alreadyOwned) return;
 
-    // 🚨 ALWAYS USE WALLET BALANCE
     if (walletBalance < perfume.price) {
       alert(`Insufficient Wallet Balance!\n\nYou need ${perfume.price.toLocaleString()} UGX to proceed.`);
       return;
@@ -76,7 +74,6 @@ export default function Perfumes() {
     setProcessingId(perfume.id);
 
     try {
-      // Deduct from Wallet Balance
       const newBalance = walletBalance - perfume.price;
       
       const { error: profileError } = await supabase
@@ -86,7 +83,6 @@ export default function Perfumes() {
 
       if (profileError) throw profileError;
 
-      // Insert the purchase
       const { error: purchaseError } = await supabase
         .from('user_perfumes')
         .insert({
@@ -103,13 +99,12 @@ export default function Perfumes() {
 
       if (purchaseError) throw purchaseError;
 
-      // Update local state
       setWalletBalance(newBalance);
       setUserPerfumes(prev => [...prev, { perfume_name: perfume.name, status: 'active' }]);
       
-      alert(`Successfully activated ${perfume.name}!`);
+      // Show success message. The database trigger handles the bonus automatically.
+      alert(`Successfully activated ${perfume.name}! Check your Withdrawable Balance for any bonuses.`);
       
-      // Refresh the page data
       router.refresh();
 
     } catch (error: any) {
