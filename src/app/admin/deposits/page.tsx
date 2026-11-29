@@ -14,18 +14,18 @@ export default function AdminDeposits() {
 
   const fetchDeposits = async () => {
     setLoading(true);
-    // Fetch pending deposits and join with profiles
     const { data, error } = await supabase
       .from('pending_deposits')
       .select(`
         *,
         profiles (
           full_name,
-          phone
+          phone,
+          referred_by
         )
       `)
       .eq('status', 'pending')
-      .order('created_at', { ascending: true }); // Oldest first
+      .order('created_at', { ascending: true });
 
     if (data) setDeposits(data);
     setLoading(false);
@@ -49,6 +49,8 @@ export default function AdminDeposits() {
     setProcessing(deposit.id);
 
     try {
+      const depositAmount = Number(deposit.amount_usd);
+
       // 1. Mark deposit as success
       const { error: depError } = await supabase
         .from('pending_deposits')
@@ -64,17 +66,16 @@ export default function AdminDeposits() {
         .eq('id', deposit.user_id)
         .single();
       
-      const depositAmount = Number(deposit.amount_usd);
       const currentBalance = Number(profile?.balance_usd || 0);
       const currentTotal = Number(profile?.total_deposited || 0);
 
-      // 3. Credit the user
+      // 3. Credit the user (Deposit goes ONLY to Wallet)
       await supabase.from('profiles').update({
         balance_usd: currentBalance + depositAmount,
         total_deposited: currentTotal + depositAmount
       }).eq('id', deposit.user_id);
 
-      // 4. Log the transaction in history
+      // 4. Log the transaction in user's history
       await supabase.from('transactions').insert({
         user_id: deposit.user_id,
         type: 'DEPOSIT',
@@ -82,8 +83,36 @@ export default function AdminDeposits() {
         status: 'completed'
       });
 
-      alert('Deposit approved and user credited successfully!');
-      fetchDeposits(); // Refresh list
+      // 🚨 5. REFERRAL COMMISSION LOGIC
+      if (deposit.profiles?.referred_by) {
+        const commissionAmount = depositAmount * 0.20; // 20% Commission
+        
+        // Fetch referrer's current balance
+        const { data: referrer } = await supabase
+          .from('profiles')
+          .select('balance_usd, withdrawable_balance')
+          .eq('id', deposit.profiles.referred_by)
+          .single();
+
+        if (referrer) {
+          // Add commission to BOTH Wallet and Withdrawable
+          await supabase.from('profiles').update({
+            balance_usd: Number(referrer.balance_usd || 0) + commissionAmount,
+            withdrawable_balance: Number(referrer.withdrawable_balance || 0) + commissionAmount
+          }).eq('id', deposit.profiles.referred_by);
+
+          // Log the commission in referrer's history
+          await supabase.from('transactions').insert({
+            user_id: deposit.profiles.referred_by,
+            type: 'COMMISSION',
+            amount_usd: commissionAmount,
+            status: 'completed'
+          });
+        }
+      }
+
+      alert('Deposit approved, user credited, and referrer commissioned!');
+      fetchDeposits(); 
 
     } catch (err: any) {
       alert("Error: " + err.message);
@@ -119,7 +148,6 @@ export default function AdminDeposits() {
   return (
     <div style={{ backgroundColor: '#0a0a0a', minHeight: '100vh', color: 'white', padding: '20px 15px', paddingBottom: '40px' }}>
       
-      {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: '20px' }}>
         <button onClick={() => router.push('/admin')} style={{ background: 'none', border: 'none', color: '#D4AF37', cursor: 'pointer', marginRight: '15px' }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
@@ -143,7 +171,6 @@ export default function AdminDeposits() {
             return (
               <div key={dep.id} style={{ background: '#111', border: '1px solid #222', borderRadius: '12px', padding: '15px' }}>
                 
-                {/* User Info Header */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
                   <div>
                     <h3 style={{ margin: '0 0 5px 0', fontSize: '1.1rem', color: '#fff' }}>{displayName}</h3>
@@ -159,7 +186,6 @@ export default function AdminDeposits() {
                   </div>
                 </div>
 
-                {/* Amount Display */}
                 <div style={{ backgroundColor: '#0a0a0a', borderRadius: '8px', padding: '15px', marginBottom: '15px', border: '1px dashed #333' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', color: '#D4AF37', fontWeight: 'bold' }}>
                     <span>DEPOSIT AMOUNT:</span>
@@ -168,7 +194,6 @@ export default function AdminDeposits() {
                   <p style={{ margin: '8px 0 0 0', fontSize: '0.75rem', color: '#666', fontFamily: 'monospace' }}>Ref: {dep.txid}</p>
                 </div>
 
-                {/* Action Buttons */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <button 
                     onClick={() => handleApprove(dep)}
