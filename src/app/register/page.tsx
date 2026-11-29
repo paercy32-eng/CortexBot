@@ -46,9 +46,16 @@ function Register() {
 
     const email = `${phone}@cortexbot.com`;
 
+    // 🚨 Pass the phone and referral code to the database trigger
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
+      options: {
+        data: {
+          phone: phone,
+          referred_by: inviteCode.trim().toUpperCase(),
+        }
+      }
     });
 
     if (authError) {
@@ -58,53 +65,8 @@ function Register() {
     }
 
     if (authData.user) {
-      const newReferralCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-
-      let referrerId = null;
-      
-      // 🚨 FIX: Clean the input and search for the referrer
-      const cleanInviteCode = inviteCode.trim().toUpperCase();
-      
-      if (cleanInviteCode !== '') {
-        const { data: referrer, error: refError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('referral_code', cleanInviteCode)
-          .maybeSingle(); // maybeSingle prevents an error if 0 rows are found
-        
-        if (referrer) {
-          referrerId = referrer.id;
-          console.log("Referrer found:", referrerId);
-        } else {
-          console.log("Invalid invite code:", cleanInviteCode);
-        }
-      }
-
-      // Update the profile (because the trigger already created it)
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({
-          phone: phone,
-          balance_usd: 1000, // Welcome Bonus
-          referral_code: newReferralCode,
-          referred_by: referrerId, 
-        })
-        .eq('id', authData.user.id);
-
-      if (profileError) {
-        setError(profileError.message);
-        setLoading(false);
-      } else {
-        // Log the welcome bonus
-        await supabase.from('transactions').insert({
-          user_id: authData.user.id,
-          type: 'BONUS',
-          amount_usd: 1000,
-          status: 'completed'
-        });
-
-        router.push('/');
-      }
+      // The database trigger handles everything (profile creation, bonus, referral linking)
+      router.push('/');
     }
   };
 
