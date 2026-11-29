@@ -13,9 +13,9 @@ export async function POST(request: Request) {
     }
 
     const baseAmount = Math.round(Number(amount));
-    if (!Number.isFinite(baseAmount) || baseAmount < 500) {
+    if (!Number.isFinite(baseAmount) || baseAmount < 15000) {
       return NextResponse.json(
-        { ok: false, error: 'Minimum amount is 500 UGX' },
+        { ok: false, error: 'Minimum amount is 15000 UGX' },
         { status: 400 }
       );
     }
