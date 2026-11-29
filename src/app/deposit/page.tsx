@@ -50,8 +50,8 @@ export default function Deposit() {
     setIsSuccess(false);
 
     const depositAmount = Number(amount);
-    if (!depositAmount || depositAmount < 500) {
-      setMessage('Minimum deposit is 500 UGX.');
+    if (!depositAmount || depositAmount < 15000) {
+      setMessage('Minimum deposit is 15000 UGX.');
       return;
     }
 
