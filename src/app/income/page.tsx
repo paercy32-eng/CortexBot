@@ -65,14 +65,24 @@ export default function IncomeHistory() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
             {perfumes.map((perfume) => {
               const paidDays = perfume.days_paid || 0;
-              const earnedSoFar = paidDays * Number(perfume.daily_income);
-              const progressPercent = (paidDays / perfume.cycle_days) * 100;
               const isCompleted = perfume.status === 'completed' || paidDays >= perfume.cycle_days;
 
               // Timer logic
               const lastPayout = new Date(perfume.last_payout).getTime();
               const nextPayout = lastPayout + (24 * 60 * 60 * 1000); 
               const timeRemaining = nextPayout - currentTime;
+
+              // 🚨 HOURLY EARNING CALCULATION
+              let liveEarned = 0;
+              if (!isCompleted) {
+                const hoursPassed = (currentTime - lastPayout) / (1000 * 60 * 60);
+                // Cap it at 24 hours (1 day)
+                const effectiveHours = Math.min(hoursPassed, 24);
+                liveEarned = effectiveHours * (Number(perfume.daily_income) / 24);
+              }
+              
+              const earnedSoFar = (paidDays * Number(perfume.daily_income)) + liveEarned;
+              const progressPercent = (paidDays / perfume.cycle_days) * 100;
 
               let countdownText = "Paid";
               if (!isCompleted && timeRemaining > 0) {
@@ -91,7 +101,7 @@ export default function IncomeHistory() {
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <p style={{ margin: '0 0 5px 0', fontWeight: 'bold', color: '#D4AF37', fontSize: '1.1rem' }}>
-                        +{earnedSoFar.toLocaleString()} UGX
+                        +{earnedSoFar.toLocaleString(undefined, { maximumFractionDigits: 0 })} UGX
                       </p>
                       <p style={{ margin: 0, fontSize: '0.75rem', color: '#888' }}>Earned so far</p>
                     </div>
