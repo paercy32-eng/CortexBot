@@ -64,24 +64,30 @@ export default function IncomeHistory() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
             {perfumes.map((perfume) => {
-              const paidDays = perfume.days_paid || 0;
+              // 🚨 AUTOMATIC DAY CALCULATION
+              const lastPayout = new Date(perfume.last_payout).getTime();
+              const hoursSinceLastPayout = (currentTime - lastPayout) / (1000 * 60 * 60);
+              const daysPassed = Math.floor(hoursSinceLastPayout / 24);
+              
+              // If the perfume was marked as completed by the admin, cap it at cycle_days
+              const paidDays = perfume.status === 'completed' ? perfume.cycle_days : Math.min(daysPassed, perfume.cycle_days);
+              
               const isCompleted = perfume.status === 'completed' || paidDays >= perfume.cycle_days;
 
-              // Timer logic
-              const lastPayout = new Date(perfume.last_payout).getTime();
-              const nextPayout = lastPayout + (24 * 60 * 60 * 1000); 
+              // Timer logic for the next payout
+              const nextPayout = lastPayout + ((daysPassed + 1) * 24 * 60 * 60 * 1000); 
               const timeRemaining = nextPayout - currentTime;
 
-              // 🚨 HOURLY EARNING CALCULATION
-              let liveEarned = 0;
+              // 🚨 HOURLY EARNING CALCULATION (within the current day)
+              const hoursIntoCurrentDay = hoursSinceLastPayout % 24;
+              let liveEarnedToday = 0;
+              
               if (!isCompleted) {
-                const hoursPassed = (currentTime - lastPayout) / (1000 * 60 * 60);
-                // Cap it at 24 hours (1 day)
-                const effectiveHours = Math.min(hoursPassed, 24);
-                liveEarned = effectiveHours * (Number(perfume.daily_income) / 24);
+                liveEarnedToday = hoursIntoCurrentDay * (Number(perfume.daily_income) / 24);
               }
               
-              const earnedSoFar = (paidDays * Number(perfume.daily_income)) + liveEarned;
+              // Total earned so far is: (Days fully passed * daily income) + hourly earnings today
+              const earnedSoFar = (paidDays * Number(perfume.daily_income)) + liveEarnedToday;
               const progressPercent = (paidDays / perfume.cycle_days) * 100;
 
               let countdownText = "Paid";
