@@ -12,8 +12,7 @@ export default function Perfumes() {
   const [perfumes, setPerfumes] = useState<any[]>([]);
   const [userPerfumes, setUserPerfumes] = useState<any[]>([]);
   
-  const [depositBalance, setDepositBalance] = useState<number>(0);
-  const [withdrawableBalance, setWithdrawableBalance] = useState<number>(0);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
   
   const [activeTab, setActiveTab] = useState('All'); 
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,15 +28,15 @@ export default function Perfumes() {
       }
       setUser(user);
 
+      // Fetch ONLY the wallet balance
       const { data: profile } = await supabase
         .from('profiles')
-        .select('balance_usd, withdrawable_balance')
+        .select('balance_usd')
         .eq('id', user.id)
         .single();
       
       if (profile) {
-        setDepositBalance(Number(profile.balance_usd || 0));
-        setWithdrawableBalance(Number(profile.withdrawable_balance || 0));
+        setWalletBalance(Number(profile.balance_usd || 0));
       }
 
       const { data: owned } = await supabase
@@ -65,12 +64,9 @@ export default function Perfumes() {
     const alreadyOwned = userPerfumes.some(r => r.perfume_name === perfume.name && r.status === 'active');
     if (alreadyOwned) return;
 
-    let isFirstPurchase = userPerfumes.length === 0;
-    let currentBalanceToUse = isFirstPurchase ? depositBalance : withdrawableBalance;
-    let balanceName = isFirstPurchase ? 'Wallet Balance' : 'Withdrawable Balance';
-
-    if (currentBalanceToUse < perfume.price) {
-      alert(`Insufficient ${balanceName}!\n\nYou need ${perfume.price.toLocaleString()} UGX to proceed.`);
+    // 🚨 ALWAYS USE WALLET BALANCE
+    if (walletBalance < perfume.price) {
+      alert(`Insufficient Wallet Balance!\n\nYou need ${perfume.price.toLocaleString()} UGX to proceed.`);
       return;
     }
 
@@ -80,24 +76,17 @@ export default function Perfumes() {
     setProcessingId(perfume.id);
 
     try {
-      let updates: any = {};
+      // Deduct from Wallet Balance
+      const newBalance = walletBalance - perfume.price;
       
-      // Deduct from the correct balance
-      if (isFirstPurchase) {
-        updates.balance_usd = depositBalance - perfume.price;
-        setDepositBalance(updates.balance_usd);
-      } else {
-        updates.withdrawable_balance = withdrawableBalance - perfume.price;
-        setWithdrawableBalance(updates.withdrawable_balance);
-      }
-
       const { error: profileError } = await supabase
         .from('profiles')
-        .update(updates)
+        .update({ balance_usd: newBalance })
         .eq('id', user.id);
 
       if (profileError) throw profileError;
 
+      // Insert the purchase
       const { error: purchaseError } = await supabase
         .from('user_perfumes')
         .insert({
@@ -114,34 +103,14 @@ export default function Perfumes() {
 
       if (purchaseError) throw purchaseError;
 
-      // Show bonus alert
-      if (isFirstPurchase) {
-        const price = Number(perfume.price);
-        let bonusAmount = 0;
-
-        if (price >= 20000 && price <= 35000) bonusAmount = 3000;
-        else if (price >= 40000 && price <= 60000) bonusAmount = 5000;
-        else if (price >= 70000 && price <= 80000) bonusAmount = 8000;
-        else if (price >= 90000 && price <= 130000) bonusAmount = 13000;
-        else if (price >= 140000 && price <= 170000) bonusAmount = 16000;
-        else if (price >= 180000 && price <= 270000) bonusAmount = 23000;
-        else if (price >= 300000 && price <= 400000) bonusAmount = 30000;
-        else if (price >= 450000 && price <= 550000) bonusAmount = 50000;
-        else if (price >= 600000 && price <= 800000) bonusAmount = 70000;
-        else if (price >= 900000 && price <= 1100000) bonusAmount = 100000;
-
-        if (bonusAmount > 0) {
-          const newBalanceWithBonus = Number(updates.balance_usd || depositBalance) + bonusAmount;
-          setDepositBalance(newBalanceWithBonus);
-          alert(`Successfully activated ${perfume.name}!\n\n🎁 You received a First Purchase Bonus of ${bonusAmount.toLocaleString()} UGX!`);
-        } else {
-          alert(`Successfully activated ${perfume.name}!`);
-        }
-      } else {
-        alert(`Successfully activated ${perfume.name}!`);
-      }
-
+      // Update local state
+      setWalletBalance(newBalance);
       setUserPerfumes(prev => [...prev, { perfume_name: perfume.name, status: 'active' }]);
+      
+      alert(`Successfully activated ${perfume.name}!`);
+      
+      // Refresh the page data
+      router.refresh();
 
     } catch (error: any) {
       alert("Error processing request: " + error.message);
