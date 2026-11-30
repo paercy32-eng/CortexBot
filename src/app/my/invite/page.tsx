@@ -34,7 +34,7 @@ export default function InvitePage() {
       if (profile && profile.referral_code) {
         setReferralCode(profile.referral_code);
         setReferralLink(
-          `https://www.frangrance.site/login?ref=${encodeURIComponent(profile.referral_code)}`
+          `https://www.frangrance.site/register?ref=${encodeURIComponent(profile.referral_code)}`
         );
       }
 
