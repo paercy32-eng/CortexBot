@@ -37,10 +37,8 @@ export default function AdminGiftCodes() {
   const generateCode = async () => {
     setGenerating(true);
     try {
-      // Generate a random 8-character code
       const newCode = Math.random().toString(36).substring(2, 10).toUpperCase();
       
-      // Calculate expiry (10 minutes from now)
       const now = new Date();
       const expiresAt = new Date(now.getTime() + 10 * 60000).toISOString();
 
@@ -63,23 +61,23 @@ export default function AdminGiftCodes() {
     }
   };
 
-  if (loading) return <div style={{ color: 'white', padding: '50px', textAlign: 'center' }}>Loading...</div>;
+  if (loading) return <div style={{ color: '#D4AF37', padding: '50px', textAlign: 'center', backgroundColor: '#0a0a0a', minHeight: '100vh' }}>Loading...</div>;
 
   return (
-    <div style={{ backgroundColor: '#000', minHeight: '100vh', color: 'white', padding: '20px 15px' }}>
+    <div style={{ backgroundColor: '#0a0a0a', minHeight: '100vh', color: 'white', padding: '20px 15px' }}>
       
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: '20px' }}>
-        <button onClick={() => router.push('/admin')} style={{ background: 'none', border: 'none', color: '#00bfff', cursor: 'pointer', marginRight: '15px' }}>
+        <button onClick={() => router.push('/admin')} style={{ background: 'none', border: 'none', color: '#D4AF37', cursor: 'pointer', marginRight: '15px' }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
         </button>
-        <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.5rem', color: '#00bfff', margin: 0 }}>Gift Codes</h1>
+        <h1 style={{ fontFamily: 'Playfair Display, serif', fontSize: '1.5rem', color: '#D4AF37', margin: 0 }}>Gift Codes</h1>
       </div>
 
       <button 
         onClick={generateCode}
         disabled={generating}
-        style={{ width: '100%', padding: '15px', borderRadius: '8px', border: 'none', background: '#00bfff', color: '#000', fontWeight: 'bold', fontSize: '1rem', cursor: generating ? 'not-allowed' : 'pointer', marginBottom: '30px' }}
+        style={{ width: '100%', padding: '15px', borderRadius: '8px', border: 'none', background: '#D4AF37', color: '#000', fontWeight: 'bold', fontSize: '1rem', cursor: generating ? 'not-allowed' : 'pointer', marginBottom: '30px' }}
       >
         {generating ? 'Generating...' : 'Generate New Code (10,000 UGX Base)'}
       </button>
@@ -93,7 +91,7 @@ export default function AdminGiftCodes() {
           const statusColor = code.is_used ? '#ff4444' : isExpired ? '#888' : '#00ff00';
 
           return (
-            <div key={code.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#121c2d', border: '1px solid #333', padding: '15px', borderRadius: '10px' }}>
+            <div key={code.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#111', border: '1px solid #222', padding: '15px', borderRadius: '10px' }}>
               <div>
                 <h3 style={{ margin: '0 0 5px 0', fontSize: '1.2rem', color: '#fff', letterSpacing: '2px' }}>{code.code}</h3>
                 <p style={{ margin: 0, fontSize: '0.75rem', color: '#888' }}>
