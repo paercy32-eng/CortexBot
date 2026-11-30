@@ -15,9 +15,14 @@ export default function ManageUsers() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // Modal state
+  // Modal state for Perfumes
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [selectedPerfumeToGrant, setSelectedPerfumeToGrant] = useState('');
+  
+  // Modal state for Adjust Balance
+  const [selectedUserForBalance, setSelectedUserForBalance] = useState<any>(null);
+  const [newBalanceInput, setNewBalanceInput] = useState('');
+  
   const [processing, setProcessing] = useState(false);
   
   const supabase = createClient();
@@ -43,12 +48,10 @@ export default function ManageUsers() {
     // 🚨 CALCULATE TEAM STATS
     const stats: { [key: string]: { activeInvites: number, totalTeam: number } } = {};
     
-    // Initialize stats for all users
     fetchedUsers.forEach(u => {
       stats[u.id] = { activeInvites: 0, totalTeam: 0 };
     });
 
-    // 1. Calculate Active Invites (Level 1 only)
     fetchedUsers.forEach(u => {
       if (u.referred_by && stats[u.referred_by]) {
         const hasDeposit = Number(u.total_deposited || 0) > 0;
@@ -60,7 +63,6 @@ export default function ManageUsers() {
       }
     });
 
-    // 2. Calculate Total Team (Recursive up to Level 3)
     fetchedUsers.forEach(u => {
       let currentReferrer = u.referred_by;
       let level = 1;
@@ -69,7 +71,6 @@ export default function ManageUsers() {
         if (stats[currentReferrer]) {
           stats[currentReferrer].totalTeam += 1;
         }
-        // Move up to the next level
         const referrerObj = fetchedUsers.find(x => x.id === currentReferrer);
         currentReferrer = referrerObj ? referrerObj.referred_by : null;
         level++;
@@ -111,6 +112,37 @@ export default function ManageUsers() {
     }
   };
 
+  // 🚨 NEW: ADJUST BALANCE FUNCTION
+  const handleAdjustBalance = async () => {
+    if (!selectedUserForBalance) return;
+    setProcessing(true);
+
+    try {
+      const newBalance = Number(newBalanceInput);
+      if (!Number.isFinite(newBalance) || newBalance < 0) {
+        throw new Error("Please enter a valid positive number");
+      }
+
+      // Update the main balance field
+      const { error } = await supabase
+        .from('profiles')
+        .update({ balance_usd: newBalance })
+        .eq('id', selectedUserForBalance.id);
+
+      if (error) throw error;
+      
+      alert(`Balance successfully updated to ${newBalance.toLocaleString()} UGX!`);
+      setSelectedUserForBalance(null);
+      setNewBalanceInput('');
+      fetchUsersAndPerfumes(); // Refresh the list
+
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
   const handleGrantPerfume = async () => {
     if (!selectedPerfumeToGrant || !selectedUser) return;
     setProcessing(true);
@@ -127,7 +159,7 @@ export default function ManageUsers() {
         cycle_days: perfumeData.cycle,
         status: 'active',
         plan_type: perfumeData.plan_type,
-        is_granted: true, // 🚨 Mark as granted
+        is_granted: true, 
         last_payout: new Date().toISOString()
       });
 
@@ -218,7 +250,8 @@ export default function ManageUsers() {
                     </p>
                   </div>
                   
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {/* Buttons Container */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
                     <button 
                       onClick={() => toggleBan(user.id, user.is_banned)}
                       style={{ 
@@ -236,6 +269,17 @@ export default function ManageUsers() {
                       style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #D4AF37', backgroundColor: 'transparent', color: '#D4AF37', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer' }}
                     >
                       Manage Perfumes
+                    </button>
+
+                    {/* 🚨 NEW ADJUST BALANCE BUTTON */}
+                    <button 
+                      onClick={() => {
+                        setSelectedUserForBalance(user);
+                        setNewBalanceInput(String(realBalance));
+                      }}
+                      style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #00bfff', backgroundColor: 'transparent', color: '#00bfff', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer' }}
+                    >
+                      Adjust Balance
                     </button>
                   </div>
                 </div>
@@ -259,7 +303,6 @@ export default function ManageUsers() {
                         <div key={perfume.id} style={{ backgroundColor: '#0a0a0a', border: '1px solid #333', padding: '6px 10px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem' }}>
                           <span style={{ color: '#fff' }}>{perfume.perfume_name}</span>
                           
-                          {/* 🚨 GRANTED / PURCHASED BADGE */}
                           <span style={{ 
                             fontSize: '0.6rem', padding: '2px 6px', borderRadius: '4px', fontWeight: 'bold',
                             backgroundColor: perfume.is_granted ? 'rgba(255, 165, 0, 0.2)' : 'rgba(212, 175, 55, 0.2)',
@@ -282,6 +325,41 @@ export default function ManageUsers() {
           })
         )}
       </div>
+
+      {/* 🚨 ADJUST BALANCE MODAL */}
+      {selectedUserForBalance && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
+          <div style={{ backgroundColor: '#111', border: '1px solid #00bfff', borderRadius: '16px', padding: '20px', width: '100%', maxWidth: '400px' }}>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h2 style={{ margin: 0, fontSize: '1.2rem', color: '#00bfff' }}>Adjust Balance</h2>
+              <button onClick={() => setSelectedUserForBalance(null)} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer' }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+
+            <p style={{ margin: '0 0 15px 0', fontSize: '0.9rem', color: '#ccc' }}>
+              Updating balance for: <strong style={{ color: '#fff' }}>{getDisplayName(selectedUserForBalance)}</strong>
+            </p>
+
+            <label style={{ display: 'block', fontSize: '0.8rem', color: '#888', marginBottom: '8px' }}>New Balance (UGX)</label>
+            <input 
+              type="number" 
+              value={newBalanceInput}
+              onChange={(e) => setNewBalanceInput(e.target.value)}
+              style={{ width: '100%', padding: '15px', borderRadius: '8px', border: '1px solid #333', background: '#0a0a0a', color: '#fff', fontSize: '1rem', marginBottom: '20px', outline: 'none' }}
+            />
+
+            <button 
+              onClick={handleAdjustBalance}
+              disabled={processing || !newBalanceInput}
+              style={{ width: '100%', padding: '15px', borderRadius: '8px', border: 'none', background: '#00bfff', color: '#000', fontWeight: 'bold', cursor: (processing || !newBalanceInput) ? 'not-allowed' : 'pointer', opacity: (processing || !newBalanceInput) ? 0.5 : 1 }}
+            >
+              {processing ? 'Updating...' : 'Save New Balance'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Perfume Grant Modal */}
       {selectedUser && (
