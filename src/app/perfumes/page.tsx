@@ -116,14 +116,16 @@ export default function Perfumes() {
   };
 
   const filteredPerfumes = perfumes.filter(p => {
-    // 🚨 LOGIC: Locked perfumes only show in Unisex. Daily show everywhere.
     const isLocked = p.plan_type === 'locked';
     
+    // 🚨 UPDATED LOGIC: 
+    // Unisex tab ONLY shows locked (5-day) perfumes.
+    // Other tabs (Men, Women) ONLY show non-locked perfumes.
     let matchesTab = false;
     if (activeTab === 'All') {
       matchesTab = true; 
     } else if (activeTab === 'Unisex') {
-      matchesTab = isLocked || p.category === 'Unisex';
+      matchesTab = isLocked; // Only show locked perfumes here
     } else {
       matchesTab = !isLocked && p.category === activeTab;
     }
