@@ -21,7 +21,7 @@ export default function ManageUsers() {
   
   // Modal state for Adjust Balance
   const [selectedUserForBalance, setSelectedUserForBalance] = useState<any>(null);
-  const [newBalanceInput, setNewBalanceInput] = useState('');
+  const [amountToAdd, setAmountToAdd] = useState('');
   
   const [processing, setProcessing] = useState(false);
   
@@ -31,7 +31,6 @@ export default function ManageUsers() {
   const fetchUsersAndPerfumes = async () => {
     setLoading(true);
     
-    // Fetch everything in parallel for speed
     const [profilesRes, userPerfumesRes, dbPerfumesRes] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('user_perfumes').select('*').eq('status', 'active'),
@@ -112,28 +111,33 @@ export default function ManageUsers() {
     }
   };
 
-  // 🚨 NEW: ADJUST BALANCE FUNCTION
-  const handleAdjustBalance = async () => {
+  // 🚨 UPDATED: ADD WITHDRAWABLE BALANCE FUNCTION
+  const handleAddBalance = async () => {
     if (!selectedUserForBalance) return;
     setProcessing(true);
 
     try {
-      const newBalance = Number(newBalanceInput);
-      if (!Number.isFinite(newBalance) || newBalance < 0) {
-        throw new Error("Please enter a valid positive number");
+      const addAmount = Number(amountToAdd);
+      // Ensure it is a valid positive number
+      if (!Number.isFinite(addAmount) || addAmount <= 0) {
+        throw new Error("Please enter a valid positive number to add.");
       }
 
-      // Update the main balance field
+      // Get their current withdrawable balance
+      const currentWithdrawable = Number(selectedUserForBalance.withdrawable_balance || 0);
+      const newWithdrawable = currentWithdrawable + addAmount;
+
+      // Update ONLY the withdrawable_balance field
       const { error } = await supabase
         .from('profiles')
-        .update({ balance_usd: newBalance })
+        .update({ withdrawable_balance: newWithdrawable })
         .eq('id', selectedUserForBalance.id);
 
       if (error) throw error;
       
-      alert(`Balance successfully updated to ${newBalance.toLocaleString()} UGX!`);
+      alert(`Successfully added ${addAmount.toLocaleString()} UGX to withdrawable balance!`);
       setSelectedUserForBalance(null);
-      setNewBalanceInput('');
+      setAmountToAdd('');
       fetchUsersAndPerfumes(); // Refresh the list
 
     } catch (err: any) {
@@ -246,7 +250,10 @@ export default function ManageUsers() {
                     <h3 style={{ margin: '0 0 5px 0', fontSize: '1.1rem', color: '#fff' }}>{getDisplayName(user)}</h3>
                     <p style={{ margin: 0, fontSize: '0.85rem', color: '#888', fontFamily: 'monospace' }}>{user.phone}</p>
                     <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: '#D4AF37', fontWeight: 'bold' }}>
-                      Balance: {realBalance.toLocaleString()} UGX
+                      Total Balance: {realBalance.toLocaleString()} UGX
+                    </p>
+                    <p style={{ margin: '2px 0 0 0', fontSize: '0.8rem', color: '#00bfff', fontWeight: 'bold' }}>
+                      Withdrawable: {Number(user.withdrawable_balance || 0).toLocaleString()} UGX
                     </p>
                   </div>
                   
@@ -271,15 +278,15 @@ export default function ManageUsers() {
                       Manage Perfumes
                     </button>
 
-                    {/* 🚨 NEW ADJUST BALANCE BUTTON */}
+                    {/* 🚨 NEW ADD BALANCE BUTTON */}
                     <button 
                       onClick={() => {
                         setSelectedUserForBalance(user);
-                        setNewBalanceInput(String(realBalance));
+                        setAmountToAdd('');
                       }}
                       style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #00bfff', backgroundColor: 'transparent', color: '#00bfff', fontWeight: 'bold', fontSize: '0.75rem', cursor: 'pointer' }}
                     >
-                      Adjust Balance
+                      Add Withdrawable
                     </button>
                   </div>
                 </div>
@@ -326,36 +333,37 @@ export default function ManageUsers() {
         )}
       </div>
 
-      {/* 🚨 ADJUST BALANCE MODAL */}
+      {/* 🚨 ADD BALANCE MODAL */}
       {selectedUserForBalance && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.8)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, padding: '20px' }}>
           <div style={{ backgroundColor: '#111', border: '1px solid #00bfff', borderRadius: '16px', padding: '20px', width: '100%', maxWidth: '400px' }}>
             
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h2 style={{ margin: 0, fontSize: '1.2rem', color: '#00bfff' }}>Adjust Balance</h2>
+              <h2 style={{ margin: 0, fontSize: '1.2rem', color: '#00bfff' }}>Add Withdrawable Balance</h2>
               <button onClick={() => setSelectedUserForBalance(null)} style={{ background: 'none', border: 'none', color: '#888', cursor: 'pointer' }}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
 
             <p style={{ margin: '0 0 15px 0', fontSize: '0.9rem', color: '#ccc' }}>
-              Updating balance for: <strong style={{ color: '#fff' }}>{getDisplayName(selectedUserForBalance)}</strong>
+              Adding to: <strong style={{ color: '#fff' }}>{getDisplayName(selectedUserForBalance)}</strong>
             </p>
 
-            <label style={{ display: 'block', fontSize: '0.8rem', color: '#888', marginBottom: '8px' }}>New Balance (UGX)</label>
+            <label style={{ display: 'block', fontSize: '0.8rem', color: '#888', marginBottom: '8px' }}>Amount to Add (UGX)</label>
             <input 
               type="number" 
-              value={newBalanceInput}
-              onChange={(e) => setNewBalanceInput(e.target.value)}
+              placeholder="e.g. 5000"
+              value={amountToAdd}
+              onChange={(e) => setAmountToAdd(e.target.value)}
               style={{ width: '100%', padding: '15px', borderRadius: '8px', border: '1px solid #333', background: '#0a0a0a', color: '#fff', fontSize: '1rem', marginBottom: '20px', outline: 'none' }}
             />
 
             <button 
-              onClick={handleAdjustBalance}
-              disabled={processing || !newBalanceInput}
-              style={{ width: '100%', padding: '15px', borderRadius: '8px', border: 'none', background: '#00bfff', color: '#000', fontWeight: 'bold', cursor: (processing || !newBalanceInput) ? 'not-allowed' : 'pointer', opacity: (processing || !newBalanceInput) ? 0.5 : 1 }}
+              onClick={handleAddBalance}
+              disabled={processing || !amountToAdd}
+              style={{ width: '100%', padding: '15px', borderRadius: '8px', border: 'none', background: '#00bfff', color: '#000', fontWeight: 'bold', cursor: (processing || !amountToAdd) ? 'not-allowed' : 'pointer', opacity: (processing || !amountToAdd) ? 0.5 : 1 }}
             >
-              {processing ? 'Updating...' : 'Save New Balance'}
+              {processing ? 'Adding...' : 'Add Balance'}
             </button>
           </div>
         </div>
