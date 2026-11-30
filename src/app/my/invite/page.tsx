@@ -33,10 +33,9 @@ export default function InvitePage() {
 
       if (profile && profile.referral_code) {
         setReferralCode(profile.referral_code);
-        
-        // 🚨 UPDATED: Using vortexgain.com
-        setReferralLink(`https://www.frangrance.site/auth?ref=${encodeURIComponent(profile.referral_code)}`);
-
+        setReferralLink(
+          `https://www.frangrance.site/login?ref=${encodeURIComponent(profile.referral_code)}`
+        );
       }
 
       // 2. Fetch all users directly referred by this user
