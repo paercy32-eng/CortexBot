@@ -24,19 +24,19 @@ export default function Deposit() {
 
   const checkPaymentStatus = async (transactionId: string) => {
     try {
-      const res = await fetch(`/api/tavupay-verify?reference=${transactionId}`, {
+      // 🚨 UPDATED TO VORTEX VERIFY
+      const res = await fetch(`/api/vortex-verify?reference=${transactionId}`, {
         method: 'GET',
       });
       
       const data = await res.json();
       
-      if (data.ok && (data.status === 'successful' || data.status === 'SUCCEEDED')) {
+      // Vortex Pay returns "successful" when the user pays
+      if (data.ok && data.status === 'successful') {
         if (pollingRef.current) clearInterval(pollingRef.current);
         setVerifying(false);
         setIsSuccess(true);
-        setMessage('Deposit successful! Your balance has been updated.');
-        
-        // 🚨 Force a router refresh to clear the "Pending" state in history
+        setMessage('Deposit successful! Your balance will be updated shortly after admin approval.');
         router.refresh(); 
       }
     } catch (err) {
@@ -50,8 +50,8 @@ export default function Deposit() {
     setIsSuccess(false);
 
     const depositAmount = Number(amount);
-    if (!depositAmount || depositAmount < 15000) {
-      setMessage('Minimum deposit is 15000 UGX.');
+    if (!depositAmount || depositAmount < 500) {
+      setMessage('Minimum deposit is 500 UGX.');
       return;
     }
 
@@ -63,8 +63,8 @@ export default function Deposit() {
 
       const orderId = crypto.randomUUID(); 
 
-      // The API route will handle adding the 2% fee before sending to TavuPay
-      const res = await fetch('/api/tavupay-deposit', {
+      // 🚨 UPDATED TO VORTEX DEPOSIT
+      const res = await fetch('/api/vortex-deposit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: depositAmount, phone: phone, orderId: orderId }),
@@ -73,13 +73,13 @@ export default function Deposit() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to initiate payment");
 
-      const tavuPayTxId = data.reference; 
+      const vortexTxId = data.reference; 
 
-      // 🚨 SAVE THE BASE AMOUNT (e.g., 20000) TO DATABASE
+      // Save the base amount (e.g., 20,000) to the database
       const { error: dbError } = await supabase.from('pending_deposits').insert({
         user_id: user.id,
-        txid: tavuPayTxId, 
-        amount_usd: depositAmount, // This is the original amount, not the one with the 2% fee
+        txid: orderId, // Save the orderId so we can match it with the webhook
+        amount_usd: depositAmount, 
         status: 'pending'
       });
 
@@ -89,8 +89,8 @@ export default function Deposit() {
       setVerifying(true);
       setLoading(false);
 
-      checkPaymentStatus(tavuPayTxId);
-      pollingRef.current = setInterval(() => checkPaymentStatus(tavuPayTxId), 5000);
+      checkPaymentStatus(vortexTxId);
+      pollingRef.current = setInterval(() => checkPaymentStatus(vortexTxId), 5000);
 
     } catch (error: any) {
       setMessage(`Error: ${error.message}`);
@@ -140,7 +140,7 @@ export default function Deposit() {
             disabled={verifying}
             style={{ width: '100%', padding: '15px', borderRadius: '8px', border: '1px solid #333', background: '#0a0a0a', color: '#fff', fontSize: '1rem', marginBottom: '5px', outline: 'none' }}
           />
-          <p style={{ fontSize: '0.75rem', color: '#666', margin: '0 0 20px 0' }}>Minimum deposit: 500 UGX (A 2% network fee applies)</p>
+          <p style={{ fontSize: '0.75rem', color: '#666', margin: '0 0 20px 0' }}>Minimum deposit: 500 UGX (A 4.5% network fee applies)</p>
 
           <label style={{ display: 'block', fontSize: '0.8rem', color: '#888', marginBottom: '8px' }}>Phone Number (MTN or Airtel)</label>
           <input 
